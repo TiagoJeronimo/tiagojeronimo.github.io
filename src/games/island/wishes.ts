@@ -520,10 +520,11 @@ export function wishes(w: Island) {
 
     if ((clock += dt) < 0.5) return
     clock = 0
-    // The friend book: whoever is out and about has been met.
+    // The friend book: whoever is out and about has been met. The fox is there from the start, asleep in her nest: she
+    // is met when she is woken, not before.
     for (const c of critters.list) {
       const known = friend(c.friend ?? c.kind)
-      if (known && free(c) && c.size > 0.5) known.met = true
+      if (known && free(c) && c.size > 0.5 && (known.id !== 'fox' || w.memo.fox)) known.met = true
     }
     // (The fox counts from when she is woken, which is her first pat: a game from before there was a fox keeps its secret.)
     if (w.friends.every((f) => f.patted || (f.id === 'fox' && !w.memo.fox))) secret.everybody("Secret: everybody's friend. There is nobody left who has not had a pat. You were thorough about being kind.")

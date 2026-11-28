@@ -317,7 +317,7 @@ export default function GamePage() {
     addEventListener('pointermove', follow)
     return () => removeEventListener('pointermove', follow)
   }, [])
-  const { friends, combos, secrets, snails, isles, finds, pairs, said } = state
+  const { friends, secrets, snails, isles, finds, said } = state
   // The map shows what has been found: an isle is on it once it is up out of the sea. Those still to come are listed
   // too, as question marks: which they are is not given away, only that there are more.
   const places = isles.filter((isle) => ISLES[isle.id] && isle.open)
@@ -348,7 +348,8 @@ export default function GamePage() {
   const wishes = [friends.filter((friend) => friend.patted).length + friends.filter((friend) => friend.granted).length, friends.length + friends.filter((friend) => friend.more).length]
   // Everything: the world awake, and every combo, secret, snail and wish found. The card at the end comes up again for it,
   // in a form of its own, even if it was put away long ago: finding the last of them is an ending too.
-  const complete = everything || (state.done && [combos, secrets, snails, wishes].every(([have, all]) => have >= all))
+  // Combos still happen, and are still in the Log, but are not counted: two things meeting by chance is not something to owe.
+  const complete = everything || (state.done && [secrets, snails, wishes].every(([have, all]) => have >= all))
   const wasComplete = useRef(complete)
   useEffect(() => {
     if (complete && !wasComplete.current) setWaved(-1)
@@ -542,7 +543,7 @@ export default function GamePage() {
                   {state.life}% alive · {state.found} of {state.total} found
                 </p>
                 <p className="keys">
-                  {combos[0]} of {combos[1]} combos · {secrets[0]} of {secrets[1]} secrets · {snails[0]} of {snails[1]} snails · {state.knocks} knocks
+                  {secrets[0]} of {secrets[1]} secrets · {snails[0]} of {snails[1]} snails · {state.knocks} knocks
                 </p>
               </div>
               <div className="chart">
@@ -649,16 +650,6 @@ export default function GamePage() {
                     </span>
                   ))}
               </div>
-              <h3>
-                Combos, {combos[0]} of {combos[1]}
-              </h3>
-              <ul className="finds">
-                {pairs.map((pair, k) => (
-                  <li key={k} className={pair.name ? undefined : 'rest'}>
-                    {pair.name ?? (pair.hint ? `“${pair.hint}”` : 'Two things that do something together. Like most good ideas, and most bad ones')}
-                  </li>
-                ))}
-              </ul>
             </section>
           )}
 
@@ -786,11 +777,10 @@ export default function GamePage() {
               </p>
             </>
           )}
-          {/* What else there was to find, and how much of it was found: four small tiles. */}
+          {/* What else there was to find, and how much of it was found: three small tiles. */}
           <dl className="stats">
             {(
               [
-                ['combos', combos],
                 ['secrets', secrets],
                 ['snails', snails],
                 ['wishes', wishes],
@@ -818,8 +808,8 @@ export default function GamePage() {
               <small> {state.tally[1] === 1 ? 'minute' : 'minutes'}</small>
             </dd>
           </div>
-          <div title="Asking is a skill.">
-            <dt>tips asked for</dt>
+          <div title="Every one of them was noticed. Mostly by the one patted.">
+            <dt>pats given</dt>
             <dd>{state.tally[2]}</dd>
           </div>
         </dl>

@@ -1,4 +1,4 @@
-import { note, thump, thunder } from '../../../sound.ts'
+import { note, thump } from '../../../sound.ts'
 import type { Critter } from '../critters.ts'
 import { BARK, NEAR, NEVER, RING, STONE, W, WOOD, any, step, tileAt, tx, tz, type Isle } from '../grid.ts'
 import type { Island } from '../Island.ts'
@@ -579,14 +579,14 @@ export const islet: Isle = {
       // Over it, a storm cloud of its own that rains on it and on nothing else, all day. It is a thing of its own on
       // the same tile, with a label of its own. By day a click makes it pour harder for three seconds, and then it
       // rains as before: it never shrinks, pales or runs dry. At night a click is the lightning: a flicker inside it, a
-      // crack of light down to the roof, and thunder a moment later. It strikes by itself too, now and then, but only
-      // while it is in the picture: thunder from somewhere off screen is a noise with nothing to go with it. Only to
+      // crack of light down to the roof. It strikes by itself too, now and then, but only
+      // while it is in the picture: a flash somewhere off screen is something with nothing to go with it. Only to
       // look at: the rain wakes nothing, and nothing is waiting for it.
       const [x, z, top] = [tx(tile), tz(tile), w.h[tile]]
       let [shown, flash, next, downpour] = [false, 0, Infinity, 0]
       const strike = () => {
         next = w.time + 15 + Math.random() * 15
-        // Two quick flickers, the crack down to the roof with the first, and the thunder after: louder from close by.
+        // Two quick flickers, and the crack down to the roof with the first. No thunder: a sound for it never sounded like the rest of the island.
         for (const at of [0, 0.18])
           w.after(at, () => {
             flash = 0.09
@@ -594,7 +594,6 @@ export const islet: Isle = {
           })
         for (let k = 0; k < 7; k++) w.bits.spawn(x + (k % 2 ? 0.1 : -0.06), top + 3.7 - k * 0.12, z, 0, 0, 0, 0.16, 0xfff6c0, 0.2, NEVER, 0, 0, 5)
         lamp.pet = 1
-        w.after(0.7, () => thunder(0.7 + 0.3 * w.hears(x, z)))
       }
       const cloud: number = w.thing(tile, {
         auto: false,

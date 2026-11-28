@@ -196,7 +196,7 @@ export const garden: Isle = {
         tap: () => {
           const scarecrow = w.things[t]
           scarecrow.tap = undefined
-          scarecrow.tip = label = 'A scarecrow. Its hat is to let again' // (and that is what it says again in the morning, if chicks are on its arms now)
+          scarecrow.tip = label = 'A scarecrow. Nobody is living in its hat any more' // (and that is what it says again in the morning, if chicks are on its arms now)
           if (roosting.length) scarecrow.tip = 'A scarecrow, with chicks asleep on its arms and nobody in its hat'
           w.solid.poke(hat, 12)
           const sparrow = w.critters.spawn('bird', x, top + 1.65, z, 0xb08a6a)

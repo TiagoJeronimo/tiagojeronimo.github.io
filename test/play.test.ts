@@ -203,7 +203,7 @@ function play(seed: number) {
   const film = game as unknown as { reel?: { lines: string[]; seconds: number }; critters: { list: { kind: string; onPat?: () => void }[] } }
   for (let k = 0; k < 60 && !film.reel && !game.ended; k++) wait(1)
   if (film.reel) {
-    assert.ok(film.reel.lines.length === 8 && film.reel.seconds > 30 && film.reel.seconds < 100, say(`an odd ending: ${film.reel.lines.length} lines in ${film.reel.seconds} seconds`))
+    assert.ok(film.reel.lines.length === 7 && film.reel.seconds > 25 && film.reel.seconds < 100, say(`an odd ending: ${film.reel.lines.length} lines in ${film.reel.seconds} seconds`))
     game.next()
     assert.ok(game.ended && !film.reel, say('the space bar did not cut the ending short'))
     endings++

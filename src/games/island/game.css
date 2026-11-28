@@ -1017,10 +1017,10 @@ button.key {
   justify-content: center;
   margin-bottom: 12px;
 }
-/* Four small tiles: a number, and under it what it counts. */
+/* Three small tiles: a number, and under it what it counts. */
 .end .stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin: 0 0 12px;
 }

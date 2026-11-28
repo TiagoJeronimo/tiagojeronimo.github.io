@@ -208,7 +208,7 @@ export interface GameState {
   pairs: { name?: string; hint?: string }[]
   /** A few more true things about how this island was played, for the card at the end. */
   notes: string[]
-  /** Knocks on nothing, minutes it took, and tips asked for: the three tiles under the four at the end. */
+  /** Knocks on nothing, minutes it took, and pats given: the three tiles under the four at the end. */
   tally: [number, number, number]
   /** What is being said out loud at the end, a line at a time; empty when nothing is. */
   /** The ending, while it rolls up over the picture like the credits of a film: what it says, a paragraph each. */
@@ -926,10 +926,11 @@ export class Island {
   private called(id: string) {
     return `the ${(this.friends.find((f) => f.id === id)?.name ?? id).replace(/^The /, '').toLowerCase()}`
   }
-  /** What was counted of how this island was played, for three tiles at the end: knocks on nothing, minutes, tips asked for. */
+  /** What was counted of how this island was played, for three tiles at the end: knocks on nothing, minutes, pats. (Not tips
+   * asked for: nobody should finish feeling told off for asking.) */
   private get tally(): [number, number, number] {
-    const { idle, nudged, took, played } = this.notes
-    return [idle, Math.max(1, Math.round((took || played) / 60)), nudged]
+    const { idle, pats, took, played } = this.notes
+    return [idle, Math.max(1, Math.round((took || played) / 60)), Object.values(pats).reduce((all, n) => all + n, 0)]
   }
   /** A few more true things, for the card at the end, when there is something to say: no more than two of them. */
   private get noticed() {
@@ -2823,9 +2824,9 @@ export class Island {
     const { centre, span } = this
     const balloon = this.critters.spawn('balloon', centre.x + span + 12, GROUND + 13, centre.z - 6)
     balloon.tip = 'A balloon. It came to see what you did'
-    const drift = () => this.critters.go(balloon, centre.x + any() * span, GROUND + 5.5 + Math.random() * 2, centre.z + any() * span, 14 + Math.random() * 8)
+    const drift = () => this.critters.go(balloon, centre.x + any() * span, GROUND + 5.5 + Math.random() * 2, centre.z + any() * span, 22 + Math.random() * 10)
     const up = () => [balloon.x, balloon.y + 2.4, balloon.z]
-    this.critters.go(balloon, centre.x + 2, GROUND + 6, centre.z + 1, 7, 0, () => (balloon.next = drift))
+    this.critters.go(balloon, centre.x + 2, GROUND + 6, centre.z + 1, 11, 0, () => (balloon.next = drift)) // unhurried: it has come a long way to look
     this.epilogue(up) // it starts on its piece as it comes in
     this.after(2.5, () => this.notice(up, 6)) // everybody watches it come in
     balloon.onPat = () => {
@@ -2869,9 +2870,8 @@ export class Island {
       'The whole world is awake. You did that, with one finger. Do not let it go to your head. Let it go to your head a little.',
       `You did it by knocking on it. ${this.knocks} knocks. I counted. Somebody should.`,
       'It was a game, of course. The island was never dry. Somebody drew it dry, so that you could fix it.',
-      'Out there, the problems come in no useful shape. You know that. We solve them anyway, slowly and sideways.',
+      'Out there, the problems come in no useful shape. You know that. We solve them anyway.',
       'Here, for a few minutes, everything you touched got better. Notice how that felt.',
-      'None of it was real. All of it happened. I have never been able to explain that.',
       'The island does not need you now. That was the point. Go and knock on something real. Gently.',
     ]
     // Slow enough to read every line twice as it goes by: as long, all told, as it would take to say them one by one.
