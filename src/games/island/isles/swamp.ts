@@ -2,11 +2,12 @@ import { note } from '../../../sound.ts'
 import type { Critter } from '../critters.ts'
 import { BARK, GROUND, NEAR, NEVER, any, rnd, step, tx, tz, type Isle } from '../grid.ts'
 import type { Island } from '../Island.ts'
+import { untilBeat } from '../music.ts'
 
 const LIT = [0xff9ad5, 0xffd45c, 0x9be3d0, 0x86b6f5, 0xc4a4f0]
 const DIM = 0xd9c2f5
 
-// The fairy ring of each game: its five caps, smallest first, and how many have been tapped in the right order.
+// The five little mushrooms round the standing stone, in each game: their caps, smallest first, and how many have been tapped in the right order.
 // Whole again it is an instrument, and there is a song to play on it: the one the frog sings once it has its night-light.
 interface Ring {
   caps: number[]
@@ -27,14 +28,23 @@ function ringOf(w: Island) {
       const k = Math.floor(rnd(w.seed * 131 + n * 17 + 3) * 5)
       if (k !== song[song.length - 1]) song.push(k)
     }
-    rings.set(w, (ring = { caps: [], tiles: [], next: 0, centre: -1, song, played: [], sung: w.extra('secret', { icon: 'notes', hint: 'The frog only sings for a night-light. The ring next door can sing it back. Listening is one thing. Answering is the hard part.', at: () => w.above(w.things[rings.get(w)!.centre].tile, 1) }) }))
+    rings.set(w, (ring = { caps: [], tiles: [], next: 0, centre: -1, song, played: [], sung: w.extra('secret', { icon: 'notes', hint: 'The frog only sings for a night-light. The five mushrooms by the standing stone can sing it back. Listening is one thing. Answering is the hard part.', at: () => w.above(w.things[rings.get(w)!.centre].tile, 1) }) }))
   }
   return ring
 }
 /** A note, to look at: a small bright cube that drifts up. */
 const sing = (w: Island, x: number, y: number, z: number, k: number, lean = 0) => {
-  note(0.2 + k * 0.15, 0.12)
+  chime(w, k)
   w.bits.spawn(x, y, z, lean, 1.5, 0, 0.16, LIT[k], 1.8, NEVER, 0, 0.6, 2.6)
+}
+/**
+ * The note of one of the five: the first five of the scale everything here is in, one each, smallest lowest, and
+ * soft. It sounds on the next half beat of the tune, whether or not the tune can be heard, so that a row of them
+ * tapped in any hurry still falls in with it (the chicks hop the same way). Below 0 is the low note for a mistake.
+ */
+const chime = (w: Island, k: number) => {
+  const [wait, beat] = untilBeat(w.time)
+  w.after(wait % (beat / 2), () => note(k < 0 ? 0.02 : (k + 0.5) / 11, 0.07))
 }
 
 /**
@@ -77,24 +87,24 @@ function tap(w: Island, k: number) {
     ring.played = [...ring.played, k].slice(-5)
     if (w.memo.chorus || ring.played.join() !== ring.song.join()) return
     w.memo.chorus = 1
-    ring.sung('Secret: the song the frog sings, played back on the ring. The whole swamp joins in, and will not stop humming now. You taught a bog a tune. It cannot be untaught.')
+    ring.sung('Secret: the song the frog sings, played back on the mushrooms. The whole swamp joins in, and will not stop humming now. You taught a bog a tune. It cannot be untaught.')
     for (let n = 0; n < 40; n++) w.after(n * 0.06, () => sing(w, tx(centre.tile) + Math.cos(n * 0.7) * 1.6, w.h[centre.tile] + 0.4, tz(centre.tile) + Math.sin(n * 0.7) * 1.6, n % 5))
     return
   }
   if (k !== ring.next) {
     ring.next = 0
     for (const cap of ring.caps) w.solid.paint(cap, DIM)
-    note(0.02, 0.12)
-    return w.say('The ring goes dark again. No hard feelings. Start with the smallest, then the next one up. Most things go better that way.', 'fairy ring')
+    chime(w, -1)
+    return w.say('The mushrooms go dark again. No hard feelings. Start with the smallest, then the next one up. Most things go better that way.', 'mushrooms')
   }
   w.solid.paint(ring.caps[k], LIT[k], 2.2)
   w.solid.poke(ring.caps[k], 6)
-  note(0.2 + k * 0.15, 0.12)
+  chime(w, k)
   if (++ring.next < 5) return
   centre.todo = false
-  centre.tip = 'The fairy ring, whole again. Every cap has a note of its own, at last'
+  centre.tip = 'A standing stone among five mushrooms. Each has its note back, and they are listening for the frog'
   w.score(centre.tile)
-  w.say('The ring is whole. Light runs out from it, all across the swamp. Five small things in the right order. That is all most miracles are.', 'fairy ring')
+  w.say('The five mushrooms are lit, smallest to tallest. Light runs out from them, all across the swamp. Five small things in the right order. That is all most miracles are.', 'mushrooms')
   w.source(centre.tile, 3.8, 0.4)
   for (let n = 0; n < 40; n++) w.bits.spawn(tx(centre.tile), w.h[centre.tile] + 0.4, tz(centre.tile), Math.cos(n) * (2 + (n % 5)), 1 + (n % 3), Math.sin(n) * (2 + (n % 5)), 0.1, LIT[n % 5], 1.6, NEVER, 0, 1, 2.5)
 }
@@ -248,10 +258,31 @@ export const swamp: Isle = {
       ring.caps[k] = cap
       ring.tiles[k] = tile
     } else if (c === 'j') {
-      // (It is the five mushrooms round it that get tapped: they are what stirs, to say so.)
-      const t = w.thing(tile, { auto: false, todo: true, touched: () => ringOf(w).tiles.flatMap((u) => w.standing[u].flatMap((i) => w.things[i].cubes)), tip: 'Fairy ring: five little mushrooms, five sizes. They mind the order', clue: '[Five little mushrooms] stand in a circle in the swamp, each a bit taller than the last. Knock them from the smallest to the tallest. They would like to be noticed in the right order. Who would not.' })
-      w.put(t, 0, 0.04, 0, 0.7, 0.08, 0.7, 0x8f9a8a)
-      w.put(t, 0, 0.1, 0, 0.3, 0.06, 0.3, 0xa9b29c)
+      // A standing stone with five marks cut in it, small to tall, and the five mushrooms round it. It is the mushrooms
+      // that get tapped (they are what stirs, to say so); a click on the stone says what they are waiting for: the
+      // order, until they have it, and after that the frog's song.
+      const t: number = w.thing(tile, {
+        auto: false,
+        todo: true,
+        sound: 'tock',
+        touched: () => ringOf(w).tiles.flatMap((u) => w.standing[u].flatMap((i) => w.things[i].cubes)),
+        tip: 'A standing stone, five marks cut in it, small to tall. The mushrooms round it mind the order',
+        clue: '[Five little mushrooms] stand round a stone in the swamp, each a bit taller than the last. Knock them from the smallest to the tallest. They would like to be noticed in the right order. Who would not.',
+        play: () =>
+          w.say(
+            w.things[t].todo
+              ? 'The stone has five marks cut in it, small to tall. The mushrooms round it want knocking in that order, the smallest first. Somebody took a long time to write so little.'
+              : w.memo.chorus
+                ? 'The stone has nothing to add. The mushrooms know the tune, the swamp hums it, and the frog is pretending not to be pleased.'
+                : 'The mushrooms have their notes, and they are listening for the frog. It sings five of them, once it has its night-light. Play those back on the mushrooms. The stone would hum it for you, but it is a stone.',
+            'standing stone',
+          ),
+      })
+      w.put(t, 0, 0.04, 0, 0.6, 0.08, 0.5, 0x8f9a8a)
+      w.put(t, 0, 0.36, 0, 0.3, 0.56, 0.14, 0xa9b29c)
+      w.put(t, 0, 0.67, 0, 0.22, 0.06, 0.14, 0xa9b29c)
+      // The marks, on its face: five, each a little taller than the last.
+      for (let k = 0; k < 5; k++) w.put(t, -0.1 + k * 0.05, 0.22 + k * 0.02, 0.075, 0.025, 0.06 + k * 0.04, 0.01, 0x6d7568)
       ringOf(w).centre = t
     } else if (c === 'l') {
       // A lantern on a crooked post. Lit, it brings the night; after that, a tap turns night to day and back.

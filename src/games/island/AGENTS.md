@@ -2,7 +2,7 @@
 
 A click-to-explore game. The island starts dry. Water wakes the ground near it; about 27 things hold the water back or
 the life in, and finding them is the game. Finding some makes more isles rise. Not needed to finish, each with a count
-of its own: 16 secrets, 10 snails, and a wish or two for every animal. (The 6 combos still happen and are said, but
+of its own: 15 secrets, 10 snails, and a wish or two for every animal. (The 6 combos still happen and are said, but
 are not counted: not in the journal, not towards everything found.)
 
 ## Files
@@ -62,7 +62,7 @@ marmots' lookout, the bunny on the tortoise, the chicks on the scarecrow.
 One tile, one animal; one spot, one bird. `free(tile)` is the rule for everything that walks, hops, leaps or gets off
 something: no thing on it, no water, nobody on it or on the way to it (`taken`), and not the fox's. `perched(x, y, z)`
 is the same for whoever flies, asked of every place a bird comes down on. An isle may lift single tiles off the
-map's heights (`lift`: the fox's ledge, the beach's plinth where the crab sets down its oyster).
+map's heights (`lift`: the fox's ledge).
 
 ## Trying things
 

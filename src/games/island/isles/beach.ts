@@ -258,7 +258,7 @@ export const beach: Isle = {
     '.T..llll.x...',
     '....lll....B.',
     ' .c..ll...T. ',
-    '  ..P.l.S..  ',
+    '  ....l.S..  ',
     '    .....    ',
   ],
   high: ['   11        ', '   111       '],
@@ -274,7 +274,7 @@ export const beach: Isle = {
         '..llll.x.....',
         '..llll....B..',
         ' T.ll....cT. ',
-        '  .....S.P.  ',
+        '  .....S...  ',
         '    .....    ',
       ],
       high: ['         11  ', '        111  '],
@@ -288,14 +288,13 @@ export const beach: Isle = {
         '..c...lll....',
         '....B...lll..',
         ' ....ST.ll.T ',
-        '  .y.P..l..  ',
+        '  .y....l..  ',
         '    .....    ',
       ],
       high: ['', '', '', '', '', '  11         ', '  111        '],
     },
   ],
   beds: 'l',
-  lift: { P: 0.5 }, // a plinth of sand, half a step up: where the crab sets down its oyster (`wishes.ts`)
   loose: 'cxyTBS',
   finds: 'cxyS',
   look: {
@@ -636,26 +635,28 @@ export const islet: Isle = {
     const t: number = w.thing(tile, {
       auto: false,
       sound: 'creak',
-      tip: 'A chest, half buried. Somebody meant to come back',
+      tip: 'A chest in the sand. Somebody meant to come back',
       wanting: () => !dug.has(),
       tap: () => {
         const chest = w.things[t]
         chest.tap = undefined
         chest.tip = 'A chest, open. A spyglass and a map. Somebody did come back'
         // The lid goes up and back, and stands open; a few coins jump out and roll off.
-        w.solid.size(lid, 0.66, 0.44, 0.1)
-        w.solid.place(lid, tx(tile), w.h[tile] + 0.5, tz(tile) - 0.24)
+        w.solid.size(lid, 0.64, 0.44, 0.1)
+        w.solid.place(lid, tx(tile), w.h[tile] + 0.62, tz(tile) - 0.24)
         w.solid.poke(lid, 14)
         w.solid.show(gold)
         for (let k = 0; k < 6; k++) w.bits.spawn(tx(tile), w.h[tile] + 0.4, tz(tile), any() * 3, 4 + Math.random() * 2.5, 0.6 + Math.random() * 2, 0.11, 0xffd45c, 2.4, w.h[tile], 0.45, 22, 2.5)
         dug('Secret: the islet that only low tide shows the way to. In the chest: a spyglass, and a map of this very world. Somebody drew all of this before you got here. Try not to dwell on it.')
       },
     })
-    w.put(t, 0, 0.14, 0, 0.62, 0.28, 0.44, 0xa98463)
-    const lid = w.put(t, 0, 0.34, 0, 0.66, 0.14, 0.48, WOOD)
-    w.put(t, 0, 0.26, 0.23, 0.1, 0.12, 0.04, 0xffd45c)
-    w.put(t, -0.3, 0.05, 0.3, 0.3, 0.1, 0.26, 0xf3d98f) // sand drifted up against it
-    const gold = w.scar(t, 0, 0.44, 0, 0.3, 0.08, 0.2, 0xffd45c)
+    // (The chest the bunnies used to dig up on the meadow, box for box: it stands taller than the one that lay half
+    // buried here, and reads as a chest from further off. A little sand has still drifted up against it.)
+    w.put(t, 0, 0.2, 0, 0.6, 0.4, 0.44, 0xa98463)
+    const lid = w.put(t, 0, 0.46, 0, 0.64, 0.14, 0.48, WOOD)
+    w.put(t, 0, 0.36, 0.23, 0.1, 0.12, 0.04, 0xffd45c)
+    w.put(t, -0.36, 0.05, 0.36, 0.3, 0.1, 0.26, 0xf3d98f) // sand drifted up beside it
+    const gold = w.scar(t, 0, 0.42, 0, 0.44, 0.06, 0.3, 0xffd45c)
     w.solid.paint(gold, 0xffd45c, 2)
   },
 }

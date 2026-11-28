@@ -233,12 +233,16 @@ export const snow: Isle = {
       const t: number = w.thing(tile, {
         auto: false,
         sound: 'pat',
-        tip: 'A heap of snow. It could be somebody, with some help',
+        tip: 'A heap of snow, with a carrot sticking out of it. It could be somebody, with some help',
         wanting: () => !built.has(),
         tap: () => {
           if (pats > 2) return w.say('The snowman has nothing to add. It is finished. Leave it. Not everything wants improving.', 'snowman')
           parts[pats].forEach((cube, k) => solid.show(cube, k * 0.07))
-          if (!pats) solid.hide(heap)
+          if (!pats) {
+            solid.hide(heap)
+            solid.hide(nub)
+            w.things[t].tip = 'A snowman, so far. It wants the rest of itself'
+          }
           if (++pats < 3) return w.say(pats === 1 ? 'A ball of snow. Go on. It is not somebody yet.' : 'Two balls of snow. It wants a head. So do a lot of projects.', 'snowman')
           w.things[t].tip = 'A snowman. He knows about spring, and is not bringing it up'
           // And the slide, next door.
@@ -250,6 +254,8 @@ export const snow: Isle = {
         },
       })
       const heap = w.put(t, 0, 0.14, 0, 0.7, 0.28, 0.7, 0xffffff)
+      // The tip of a carrot pokes out of the top of it, so that it reads as something and not only as snow: his nose, as it turns out.
+      const nub = w.put(t, 0.1, 0.33, 0.12, 0.07, 0.1, 0.07, 0xffa23f)
       const parts = [
         [w.scar(t, 0, 0.27, 0, 0.62, 0.54, 0.62, 0xffffff)],
         [w.scar(t, 0, 0.72, 0, 0.46, 0.4, 0.46, 0xf4f8fd)],

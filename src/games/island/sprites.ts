@@ -63,7 +63,7 @@ export function draw(canvas: HTMLCanvasElement, what: string, shade = false) {
   if (!ctx) return
   const n = canvas.width
   ctx.clearRect(0, 0, n, n)
-  const dark = 'rgba(63, 59, 78, 0.28)'
+  const dark = 'rgb(63, 59, 78)' // (solid: how faint it is, and whether it is dark or light, is the page's to say, by day and by night)
   const art = ART[what]
   if (art) {
     const cell = Math.floor(n / art.rows.length)
@@ -94,7 +94,7 @@ export function sketch(canvas: HTMLCanvasElement, boxes: number[][]) {
 }
 
 function boxed(ctx: CanvasRenderingContext2D, n: number, parts: number[][], shade: boolean) {
-  const dark = 'rgba(63, 59, 78, 0.28)'
+  const dark = 'rgb(63, 59, 78)' // (solid: how faint it is, and whether it is dark or light, is the page's to say, by day and by night)
   const lows = parts.map(([x, y, , wide, high]) => [x - wide / 2, y - high / 2, x + wide / 2, y + high / 2])
   const [x0, y0, x1, y1] = [Math.min(...lows.map((b) => b[0])), Math.min(...lows.map((b) => b[1])), Math.max(...lows.map((b) => b[2])), Math.max(...lows.map((b) => b[3]))]
   const scale = (n - 2) / Math.max(x1 - x0, y1 - y0)

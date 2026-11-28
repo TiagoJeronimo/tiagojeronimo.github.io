@@ -275,8 +275,8 @@ function real(game: Game, wait: (seconds: number) => void) {
   game.setNight(false)
   wait(1)
   assert.ok(light.hidden, 'morning, and the firefly is still there')
-  // The crab's oyster: a coconut for the crab (a knock on a palm, once it has let on), and it carries the oyster to the
-  // plinth of sand, sets it down there and steps off. Its thanks are said only then.
+  // The crab's oyster: a coconut for the crab (a knock on a palm, once it has let on), and it carries the oyster up to
+  // the highest ground of the beach, sets it down there and steps off. Its thanks are said only then.
   const crab = list.find((c) => c.kind === 'crab')!
   const oak = game.things.findIndex((thing) => game.isle[thing.tile] === 0 && (thing as unknown as { perch?: number[]; up?: boolean }).perch && (thing as unknown as { up?: boolean }).up)
   game.strike(oak) // (a branch for the beaver, if it wants one: three wishes at a time is all there are)
@@ -287,12 +287,27 @@ function real(game: Game, wait: (seconds: number) => void) {
   game.strike(palm)
   wait(3.5) // the coconut flies over, the crab cracks it
   const pearl = game.things.find((thing) => thing.key === 'pearl')!
-  assert.ok(pearl && game.mark[pearl.tile] === 'P' && Math.abs(game.h[pearl.tile] - 2.5) < 1e-6, 'the oyster is not bound for the plinth of sand')
+  const beach = game.index('beach')
+  assert.ok(pearl && game.isle[pearl.tile] === beach && game.h[pearl.tile] > 2.5 && game.tiles[beach].every((u) => game.h[u] <= game.h[pearl.tile] || !game.free(u)), 'the oyster is not bound for the highest open ground of the beach')
   for (let i = 0; i < 120 && !pearl.tap; i++) wait(1) // (a long way round the lagoon, on some beaches)
   wait(15) // (its thanks have their turn, or go to the log)
-  assert.ok(pearl.tap && said() && friend('crab').granted, `the crab never set its oyster down on the plinth: it is ${(Math.abs(crab.x - tx(pearl.tile)) + Math.abs(crab.z - tz(pearl.tile))).toFixed(1)} tiles off, moving ${crab.t < 1}; tap ${!!pearl.tap}, thanked ${said()}, granted ${friend('crab').granted}`)
-  assert.ok(pearl.cubes.every((cube) => (game.solid as unknown as { at(cube: number): number[] }).at(cube)[1] > game.h[pearl.tile] && Math.abs((game.solid as unknown as { at(cube: number): number[] }).at(cube)[0] - tx(pearl.tile)) < 0.3), 'the oyster is not on the plinth')
+  assert.ok(pearl.tap && said() && friend('crab').granted, `the crab never set its oyster down on the dune: it is ${(Math.abs(crab.x - tx(pearl.tile)) + Math.abs(crab.z - tz(pearl.tile))).toFixed(1)} tiles off, moving ${crab.t < 1}; tap ${!!pearl.tap}, thanked ${said()}, granted ${friend('crab').granted}`)
+  assert.ok(pearl.cubes.every((cube) => (game.solid as unknown as { at(cube: number): number[] }).at(cube)[1] > game.h[pearl.tile] && Math.abs((game.solid as unknown as { at(cube: number): number[] }).at(cube)[0] - tx(pearl.tile)) < 0.3), 'the oyster is not where the crab was taking it')
   assert.ok(tileAt(crab.x, crab.z) !== pearl.tile, 'the crab sits in its oyster')
+  // Water is one surface: wherever two tiles of it lie side by side at one height, neither draws the side it turns to
+  // the other; and every other side of every tile of water is drawn.
+  const sea = game as unknown as { wet: { inner: { array: Float32Array } }; pool: Int32Array; filled: Uint8Array; hot: Uint8Array }
+  const wet = (u: number) => u >= 0 && !!game.exists[u] && !!sea.filled[u] && !sea.hot[u]
+  let joins = 0
+  for (let u = 0; u < game.exists.length; u++) {
+    if (!wet(u)) continue
+    ;[u + 1, u - 1, u + W, u - W].forEach((v, k) => {
+      const beside = (k < 2 ? Math.floor(v / W) === Math.floor(u / W) : true) && wet(v) && Math.abs(game.h[v] - game.h[u]) < 0.01
+      if (beside) joins++
+      assert.equal(!!(sea.wet.inner.array[sea.pool[u]] & (1 << k)), beside, `a tile of water ${beside ? 'shows a wall to the water beside it' : 'has lost a side that nothing is beside'}`)
+    })
+  }
+  assert.ok(joins > 40, `only ${joins} joins between tiles of water in a whole world`)
   // An isle that is whole puts up its flag: every thing on it found, all of it awake, its secrets and its snail. (The
   // snails are not looked for here: they are counted as found.) A click on a flag says its line, which names it.
   ;(game as unknown as { snailOn: boolean[] }).snailOn.fill(true)

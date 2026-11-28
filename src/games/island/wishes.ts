@@ -109,7 +109,6 @@ export function wishes(w: Island) {
     return thing && w.above(thing.tile, 0.9)
   }
   const secret = {
-    chest: w.extra('secret', { where: 'meadow', icon: 'chest', hint: 'Give the bunnies what they wish for, then look where they dig. Gratitude takes odd forms.', at: () => spotted('chest') }),
     bottle: w.extra('secret', { where: 'snow', icon: 'bottle', hint: 'A penguin with company goes diving for presents. Being lonely was the only thing keeping it dry.', at: () => spotted('bottle') }),
     everybody: w.extra('secret', {
       icon: 'heart',
@@ -122,6 +121,17 @@ export function wishes(w: Island) {
   }
   const isle = (name: string) => w.tiles[w.index(name)]
   const open = (wish: Wish) => !!wish.bubble && !wish.granted
+  /**
+   * Whether a wish can be granted now: its bubble is up, or its animal is out and about and has simply not let on
+   * yet. What is wished for works either way: a carrot pulled for the bunnies before they have asked is still a carrot
+   * for the bunnies, not a click on nothing. (Whoever it is for is noted, since no bubble has done that.)
+   */
+  const ready = (wish: Wish) => {
+    if (wish.granted) return false
+    if (wish.bubble) return true
+    wish.owner ??= critters.list.find((c) => (c.friend ?? c.kind) === wish.who && free(c))
+    return !!wish.owner
+  }
   /** Out and about: there to be seen, and no longer asleep, caged or frozen in. */
   const free = (c: Critter) => !c.hidden && (c.thing === undefined || !w.things[c.thing].hits)
   /** The free tile of an isle that is furthest from (or nearest to) a place. */
@@ -200,7 +210,7 @@ export function wishes(w: Island) {
     icon: 'firefly',
     high: 0.5,
     want: 'The frog would like a night-light. It can call the weather, and it is scared of the dark. After dark, one firefly over the swamp is fatter than the rest, and has no plans.',
-    thanks: 'A night-light for the frog. The firefly settles on its head, and the frog begins to sing: five notes, over and over, like somebody with one good idea. The ring next door seems to be listening.',
+    thanks: 'A night-light for the frog. The firefly settles on its head, and the frog begins to sing: five notes, over and over, like somebody with one good idea. The mushrooms by the standing stone seem to be listening.',
     give: () => (w.memo.frogSong = 1),
     where: () => (light.hidden ? undefined : [light.x, light.y, light.z]),
   }
@@ -257,46 +267,20 @@ export function wishes(w: Island) {
     icon: 'carrot',
     high: 0.82,
     want: 'The bunnies would like a carrot. One, between three. They are new to wanting things. There is a kitchen garden across the water, if somebody waters it.',
-    thanks: 'A carrot for the bunnies. They share it three ways, which is not much carrot each, and then start digging like mad. It is how they say thank you. Or how they panic.',
-    give: (owner) =>
-      w.after(1.6, () => {
-        const tile = spot('meadow', owner.x, owner.z, false)
-        if (tile === undefined) return
-        w.clear(tile)
-        const t: number = w.thing(tile, {
-          auto: false,
-          key: 'chest', // it comes up wherever the bunnies happen to be
-          tip: 'A chest. It did not bury itself',
-          sound: 'creak',
-          tap: () => {
-            w.things[t].tap = undefined
-            w.things[t].tip = 'A chest, open. Seed packets, mostly'
-            // The lid goes up and back, and stands open; a few coins jump out and roll off.
-            w.solid.size(lid, 0.64, 0.44, 0.1)
-            w.solid.place(lid, tx(tile), w.h[tile] + 0.62, tz(tile) - 0.24)
-            w.solid.poke(lid, 14)
-            w.solid.show(gold)
-            for (let k = 0; k < 6; k++) bits.spawn(tx(tile), w.h[tile] + 0.5, tz(tile), any() * 3, 4 + Math.random() * 2.5, 0.6 + Math.random() * 2, 0.11, 0xffd45c, 2.4, w.h[tile], 0.45, 22, 2.5)
-            secret.chest('Secret: the chest the bunnies dug up. Old seed packets, and one gold coin. Somebody was saving up for something. It turns out it was this.')
-          },
-        })
-        for (let k = 0; k < 8; k++) bits.spawn(tx(tile), w.h[tile] + 0.2, tz(tile), any() * 4, 3 + Math.random() * 3, any() * 4, 0.16, 0xb8956a, 1.2, w.h[tile], 0.3)
-        w.put(t, 0, 0.2, 0, 0.6, 0.4, 0.44, 0xa98463)
-        const lid = w.put(t, 0, 0.46, 0, 0.64, 0.14, 0.48, WOOD)
-        w.put(t, 0, 0.36, 0.23, 0.1, 0.12, 0.04, 0xffd45c)
-        const gold = w.scar(t, 0, 0.42, 0, 0.44, 0.06, 0.3, 0xffd45c) // what is in it, once it is open
-        w.solid.paint(gold, 0xffd45c, 2)
-        w.say('Up comes a chest. Go on, open it. You were always going to.', 'bunny')
-      }),
+    thanks: 'A carrot for the bunnies. They share it three ways, which is not much carrot each, and are happier than a third of a carrot explains. That is the whole trick of being a bunny.',
+    // (They used to dig up a chest for it. The chest is the islet's now, and the bunnies just have their carrot.)
+    give: () => {
+      for (const c of critters.list) if (c.kind === 'bunny' && !c.hidden) w.after(Math.random() * 0.6, () => (c.pet = 1))
+    },
     where: () => {
       const row = carrots()
       const thing = row[Math.floor(Math.random() * row.length)]
       return thing && [tx(thing.tile), w.h[thing.tile] + 0.4, tz(thing.tile)]
     },
   }
-  w.wanted.push((thing) => open(bunny) && !bunny.sent && carrots().includes(thing))
+  w.wanted.push((thing) => ready(bunny) && !bunny.sent && carrots().includes(thing))
   w.onKnock.push((thing) => {
-    if (!open(bunny) || bunny.sent || !carrots().includes(thing)) return false
+    if (!ready(bunny) || bunny.sent || !carrots().includes(thing)) return false
     // One carrot comes out of the ground and flies over: the patch stays, with the other one in it.
     const at = thing.pick?.()
     if (!at) return false
@@ -338,7 +322,7 @@ export function wishes(w: Island) {
       }),
   }
   const leap = (fish: Critter) => {
-    if (!open(penguin) || penguin.sent) return w.pat(fish)
+    if (!ready(penguin) || penguin.sent) return w.pat(fish)
     const pond = isle('snow').find((u) => w.mark[u] === 'i' && w.filled[u])
     if (pond === undefined) return w.pat(fish)
     penguin.sent = true
@@ -386,7 +370,7 @@ export function wishes(w: Island) {
   }
   w.wanted.push((thing) => open(beaver) && !beaver.sent && leafy(thing))
   w.onKnock.push((thing) => {
-    if (!open(beaver) || beaver.sent || !leafy(thing)) return false
+    if (!ready(beaver) || beaver.sent || !leafy(thing)) return false
     for (let k = 0; k < 6; k++) bits.spawn(tx(thing.tile) + any(), thing.perch[1], tz(thing.tile) + any(), any() * 2, 1, any() * 2, 0.14, 0x8fd16b, 1.4, w.h[thing.tile], 0, 5)
     send(beaver, tx(thing.tile), thing.perch[1] - 0.6, tz(thing.tile), BARK)
     return true
@@ -405,11 +389,12 @@ export function wishes(w: Island) {
       return palms[Math.floor(Math.random() * palms.length)]?.perch
     },
     late: true, // its thanks are said when the oyster has been set down, not before
-    // It carries its oyster, sideways and at its own pace, to the one place kept for it: the plinth of sand on the
-    // beach ('P' on its maps). There it sets it down, pearl and all, and steps back. The camera goes along.
+    // It carries its oyster, sideways and at its own pace, up to the highest open ground the beach has (the top of
+    // the dune; the nearest of that, if there is more than one tile of it). There it sets it down, pearl and all,
+    // and steps back. The camera goes along.
     give: (owner) =>
       w.after(1.2, () => {
-        const tile = isle('beach').find((u) => w.mark[u] === 'P')
+        const tile = isle('beach').filter((u) => w.free(u)).sort((a, b) => w.h[b] - w.h[a] || Math.hypot(tx(a) - owner.x, tz(a) - owner.z) - Math.hypot(tx(b) - owner.x, tz(b) - owner.z))[0]
         if (tile === undefined) return
         w.clear(tile)
         const t: number = w.thing(tile, { auto: false, key: 'pearl', sound: 'plink', tip: 'An oyster, on its way somewhere. The crab knows where' })
@@ -424,7 +409,7 @@ export function wishes(w: Island) {
           Object.assign(w.things[t], {
             tip: 'A pearl. How an oyster deals with a problem',
             tap: () => {
-              if (!open(dragon) || dragon.sent) return w.say('A pearl. You have no pockets. Somebody small and warm would treasure this.')
+              if (!ready(dragon) || dragon.sent) return w.say('A pearl. You have no pockets. Somebody small and warm would treasure this.')
               w.things[t].tap = undefined
               w.burst(t)
               send(dragon, tx(tile), w.h[tile] + 0.3, tz(tile), 0xffffff)
@@ -471,9 +456,9 @@ export function wishes(w: Island) {
     const [owner, cubes, boxes] = carried
     cubes.forEach((cube, k) => w.solid.place(cube, owner.x + boxes[k][0], owner.y + 0.42 + boxes[k][1], owner.z + boxes[k][2]))
   })
-  w.wanted.push((thing) => open(crab) && !crab.sent && palm(thing))
+  w.wanted.push((thing) => ready(crab) && !crab.sent && palm(thing))
   w.onKnock.push((thing) => {
-    if (!open(crab) || crab.sent || !palm(thing)) return false
+    if (!ready(crab) || crab.sent || !palm(thing)) return false
     send(crab, thing.perch[0], thing.perch[1] - 0.3, thing.perch[2], BARK)
     return true
   })

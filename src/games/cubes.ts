@@ -43,6 +43,10 @@ vec4 mvPosition = vec4( transformed, 1.0 );
 if ( position.y > 0.0 ) mvPosition.y += wind.x * sin( wind.z * 1.4 + mvPosition.x * 0.9 + mvPosition.z * 0.6 );
 mvPosition = modelViewMatrix * mvPosition;
 gl_Position = projectionMatrix * mvPosition;
+// A side that has more water right behind it is not drawn (see \`inner\`): all four of its corners go to one place
+// outside the picture. Two see-through cubes side by side would each show a wall inside the water, a seam down every join.
+float side = normal.x > 0.5 ? 1.0 : normal.x < -0.5 ? 2.0 : normal.z > 0.5 ? 4.0 : normal.z < -0.5 ? 8.0 : 0.0;
+if ( side > 0.0 && mod( floor( inner / side ), 2.0 ) > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
 `
 /**
  * How far the wind moves something that gives `give`, `rise` above its ground, at (x, z): the same sum the shader does,
@@ -78,6 +82,7 @@ export class Cubes {
   private to: Float32Array
   private bend: Float32Array // how far it leans in x and z for every unit of height, and the height of the ground it stands on
   private sway?: InstancedBufferAttribute
+  private inner?: InstancedBufferAttribute // for water: which of a cube's four sides have water right behind them, and are not drawn
   /** The wind its cubes move in, if they do: how strong it is in calm air, how strong its waves are, and the time. */
   readonly wind = { value: new Vector3() }
 
@@ -90,9 +95,14 @@ export class Cubes {
     if (moves) {
       const patch: Material['onBeforeCompile'] = (shader) => {
         shader.uniforms.wind = this.wind
-        shader.vertexShader = shader.vertexShader.replace('#include <common>', `${moves === 'wind' ? 'attribute vec4 sway;\n' : ''}uniform vec3 wind;\n#include <common>`).replace('#include <project_vertex>', moves === 'wind' ? WIND : WAVES)
+        shader.vertexShader = shader.vertexShader.replace('#include <common>', `${moves === 'wind' ? 'attribute vec4 sway;\n' : 'attribute float inner;\n'}uniform vec3 wind;\n#include <common>`).replace('#include <project_vertex>', moves === 'wind' ? WIND : WAVES)
       }
       Object.assign(material, { onBeforeCompile: patch, customProgramCacheKey: () => moves })
+      if (moves === 'waves') {
+        this.inner = new InstancedBufferAttribute(new Float32Array(capacity), 1)
+        this.mesh.geometry = unit.clone() // (an attribute of its own: not on the box every other pool shares)
+        this.mesh.geometry.setAttribute('inner', this.inner)
+      }
       if (moves === 'wind') {
         this.sway = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
         this.mesh.geometry.setAttribute('sway', this.sway)
@@ -157,6 +167,15 @@ export class Cubes {
   hide(i: number, wait = 0) {
     this.goal[i] = 0
     this.wait[i] = wait
+  }
+  /**
+   * For water: which sides of a cube are not drawn, because the cube next to it on that side is water at the same
+   * height. A sum of 1 (east, +x), 2 (west), 4 (south, +z) and 8 (north).
+   */
+  joined(i: number, sides: number) {
+    if (!this.inner || this.inner.array[i] === sides) return
+    this.inner.array[i] = sides
+    dirty(this.inner, i, 1)
   }
   /** A little jolt: the cube bulges and springs back. */
   poke(i: number, amount = 5) {

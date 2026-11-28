@@ -96,7 +96,7 @@ function Pic({ what, shade = false, size = 48 }: { what: string; shade?: boolean
   useEffect(() => {
     if (canvas.current) draw(canvas.current, what, shade)
   }, [what, shade])
-  return <canvas className="pic" ref={canvas} width={27} height={27} style={{ width: size, height: size }} aria-hidden="true" />
+  return <canvas className="pic" data-shade={shade} ref={canvas} width={27} height={27} style={{ width: size, height: size }} aria-hidden="true" />
 }
 
 /**

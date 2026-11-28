@@ -61,6 +61,15 @@ const FLAGS: Record<string, [number, string]> = {
   garden: [0x8fd16b, 'The garden’s flag. Everything picked, everybody fed. A garden is the one thing you finish that starts again by itself. It will not hold that against you.'],
   islet: [0xfff3df, 'The islet’s flag. A whole island, completed, that nobody needed you to find. Nobody was counting but you. That has never once stopped you.'],
 }
+/** What a tip says when there is nothing left to tip: one after another, for whoever keeps asking. */
+const SPENT = [
+  'There is nothing left that I know of. You found the lot. You may now have the feeling you came for. Take your time with it.',
+  'Still nothing. I checked again while you were clicking. It is all found. You can stop being thorough now. I know you cannot.',
+  'No tips left. I could make one up, but you would go looking, and I would have to live with that.',
+  'Nothing. The island is finished and you are still here, which is the nicest thing anybody has said about it.',
+  'There is one thing left to find, and it is the door. No hurry. I only mention it.',
+  'I have run out of things to point at. This is new for both of us. We could just look at it for a bit.',
+]
 /** What is said when the fox is patted: one of these each time (see `patFox`). */
 const FOX_PATS = [
   'The fox takes the pat and looks at the horizon, as if it were a coincidence. You are both in on it. That is most of what company is.',
@@ -367,6 +376,7 @@ export class Island {
   private found = 0
   private lastFind = 0
   private nudges = 0
+  private spent = 0 // how many times a tip has been asked for with nothing left to tip
   private hint = 'It has not rained here in a long time. Nobody is coming to fix it. Well. You came. Poke around.'
   private lines: string[] = [] // what is waiting to be said, in the order it will be
   private queued = new Map<string, number>() // and since when each of them has waited
@@ -516,6 +526,10 @@ export class Island {
   private haze = new Fog(0xecdbbd, 30, 60) // the far side of the land fades a little into the paper (its colour is `bg`)
   private gold = 0 // how far into the golden light between day and night
   private petals = 0 // until when blossom falls on a world just won
+  private warming = true // the picture is still getting up to pace: see `update`
+  private calm = 0 // frames in a row that came without a stall
+  private drawn = 0 // when the last frame was drawn, by the clock on the wall
+  private born = performance.now()
   private flags = ISLES.map(() => false) // the isles that have put their flag up
   private flagged = 0 // when that was last looked into
   private shadow = new ShadowMaterial({ color: 0x6d4a7a, opacity: 0.25 }) // the shade the land throws on the paper below: plum by day, a deep navy by night
@@ -674,6 +688,7 @@ export class Island {
         const target = t === undefined ? undefined : this.target(t)
         for (let n = 0; target && n < 6; n++) if (!this.strike(t!) || !(target.hits || (target.tap && target.wanting?.()))) break
       } else {
+        if (key === 'sails') continue // (from before that was so: the mill is not stopped by a game put back)
         const all = this.critters.list.filter((c) => (c.key ?? c.friend ?? c.kind) === key)
         const c = all.find((one) => !one.hidden) ?? all[0]
         const friend = this.friends.find((f) => f.id === key)
@@ -1253,7 +1268,30 @@ export class Island {
     // And after the snails, the secrets: its riddle is said, and where it has a place right now, the arrow stands over it.
     const hidden = this.finds.filter((find) => !find.name && find.riddle)
     const find = hidden[this.nudges % Math.max(1, hidden.length)]
-    if (!find) return this.say(this.done ? 'There is nothing left that I know of. You found the lot. You may now have the feeling you came for. Take your time with it.' : 'Nothing more to find just now. Something is still on its way. Waiting also counts as playing, apparently.', 'tip')
+    if (!find) {
+      // And after the secrets, the friends: whoever is about and has not had a pat, and then whoever has said what it
+      // wishes for and has not got it. The arrow stands over the animal either way.
+      const about = (id: string) => this.critters.list.find((c) => (c.friend ?? c.kind) === id && !c.hidden && (c.thing === undefined || !this.things[c.thing].hits))
+      const lonely = this.friends.map((f) => [f, about(f.id)] as const).filter(([f, c]) => c && (!f.patted || (f.more && !f.granted && f.wish)))
+      const [friend, c] = lonely[this.nudges % Math.max(1, lonely.length)] ?? []
+      if (friend && c) {
+        const wished = friend.patted // patted already: it is its wish that is open
+        this.say(wished ? friend.wish! : `Somebody here has not had a pat yet: ${this.called(friend.id)}. Nobody has complained. They would not, would they.`, 'tip')
+        this.going = { x: c.x, z: c.z, zoom: Math.max(this.zoom, 2.6) }
+        return this.point(() => [c.x, c.y + 0.6 * c.grow, c.z], () => (wished ? !!friend.granted : friend.patted) || !!c.hidden, () => this.pet(c))
+      }
+      // And anything that still has something to give at a knock.
+      const giving = this.things.findIndex((thing) => thing.tap && thing.wanting?.() && this.open[this.isle[thing.tile]])
+      if (giving >= 0) {
+        const { tile, tip } = this.things[giving]
+        this.say(`${tip ?? 'Something here'}. It still has something to give. Knock, and see.`, 'tip', tile)
+        this.going = { x: tx(tile), z: tz(tile), zoom: Math.max(this.zoom, 2.6) }
+        return this.point(() => [tx(tile), this.h[tile] + 0.9, tz(tile)], () => !this.things[giving].wanting?.(), () => void this.strike(giving))
+      }
+      // Nothing at all: it says so, and has a few more ways of saying so for whoever keeps asking.
+      if (!this.done) return this.say('Nothing more to find just now. Something is still on its way. Waiting also counts as playing, apparently.', 'tip')
+      return this.say(SPENT[this.spent++ % SPENT.length], 'tip')
+    }
     // Told now, like one a bottle brought: its riddle stays next to it on the map.
     if (!find.told) this.record('a', `secret${this.finds.indexOf(find)}`)
     find.told = true
@@ -1573,6 +1611,7 @@ export class Island {
     for (const tile of this.tiles[s]) {
       if (!this.filled[tile]) continue
       this.wet.show(this.pool[tile], wait)
+      this.join(tile)
       this.source(tile, 1.7, wait + 0.6)
       if (wait) this.after(wait, () => this.spill(tile)) // over the edge once the water is there, not while the land comes up
       else this.spill(tile)
@@ -1722,7 +1761,25 @@ export class Island {
     this.source(tile, look.reach)
     this.splash(x, this.h[tile] + 0.5, z, 3, hot ? 0xffb347 : WATER)
     this.spill(tile)
+    this.join(tile)
     for (const heard of this.onFill) heard(tile)
+  }
+  /**
+   * Water is one surface: where two tiles of it lie side by side at one height, the side each turns to the other is
+   * not drawn (they are see-through, and each showed a wall inside the water: a seam at every join). Worked out
+   * afresh for a tile and the four round it whenever it fills or drains; only what has changed goes to the graphics card.
+   */
+  private join(tile: number) {
+    const water = (u: number) => u >= 0 && !!this.exists[u] && !!this.filled[u] && !this.hot[u]
+    for (const u of [tile, ...NEAR.map(([di, dj]) => step(tile, di, dj))]) {
+      if (u < 0 || !this.bed[u] || this.hot[u] || this.pool[u] < 0) continue
+      let sides = 0
+      ;[[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([di, dj], k) => {
+        const v = step(u, di, dj)
+        if (water(u) && water(v) && Math.abs(this.h[v] - this.h[u]) < 0.01) sides += 1 << k
+      })
+      this.wet.joined(this.pool[u], sides)
+    }
   }
 
   /** The water leaves a bed again: the tide goes out. Block the bed as well, or its neighbours fill it straight back up. */
@@ -1730,6 +1787,7 @@ export class Island {
     if (!this.filled[tile]) return
     this.filled[tile] = 0
     this.wet.hide(this.pool[tile])
+    this.join(tile)
     this.solid.paint(this.cap[tile], this.look(tile).bed)
   }
 
@@ -3208,7 +3266,9 @@ export class Island {
       // A dozen pats of each are kept for next time, enough for "most patted" to come back right: every one, from a child
       // who pats all afternoon, made the save grow without end and the page freeze for seconds when it was opened.
       const who = c.key ?? c.friend ?? c.kind
-      if (this.log.filter(([, kind, key]) => kind === 'p' && key === who).length < 12) this.record('p', who)
+      // (Not a click on the sails of the windmill: that is a click on a toy, which stops and starts it, and a toy is
+      // not kept. Kept, a mill stopped and started seven times came back stopped: only the first twelve were counted.)
+      if (c.kind !== 'sails' && this.log.filter(([, kind, key]) => kind === 'p' && key === who).length < 12) this.record('p', who)
       this.pet(c)
     } else if (id >= 0) {
       // Kept for next time only once it has broken, or given what it had (a secret, a friend, a wish): not every knock on
@@ -3546,6 +3606,17 @@ export class Island {
   }
 
   update(dt: number, camera: PerspectiveCamera, width: number, height: number) {
+    // The world does not begin to put itself together until the picture can be drawn at a pace: three frames in a
+    // row with no stall between them (or six seconds, on a machine that never gets there). The first frames of a
+    // visit are when the graphics card is told how to draw everything, and on a slow tablet that takes seconds, in
+    // one or two long stalls: the rise of the first isle was spent in them, and what was left came up all at once.
+    if (this.warming) {
+      const now = performance.now()
+      this.calm = now - this.drawn < 120 ? this.calm + 1 : 0
+      this.drawn = now
+      if (this.calm >= 3 || now - this.born > 6000) this.warming = false
+      else dt = 0
+    }
     const { bits, solid, key, sky } = this
 
     // Moving the view: the ground follows the hand that holds it, and the arrow keys (or WASD) slide it.

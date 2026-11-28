@@ -368,6 +368,12 @@ body {
   width: min(36rem, calc(100vw - 24px));
   height: min(44rem, calc(100dvh - 32px));
   translate: -50% -50%;
+  /* A layer of its own, kept: the panel lies over a picture that is drawn afresh every frame, and what scrolls inside
+     it is painted afresh at every scroll. Left to the browser, the two were now and then put together a frame apart,
+     and the whole journal was gone for that frame (seen at night, in the Log, on the live site). */
+  will-change: opacity;
+  transform: translateZ(0);
+  backface-visibility: hidden;
   /* Paper: warm, with a faint grain and the edge of a second sheet under it. Nothing is clipped here, so that the
      tape can go on out over the edge; what scrolls inside is clipped by its own box (`.page`). */
   border-radius: 22px 26px 24px 20px;
@@ -447,6 +453,8 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  /* A layer of its own to scroll in: see `.atlas`. */
+  transform: translateZ(0);
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--ink) 26%, transparent) transparent;
@@ -532,6 +540,20 @@ body {
   font-size: 0.86rem;
   font-weight: 700;
   cursor: pointer;
+}
+/* On a phone the four of them and the cross do not fit in one row at that size (the last tab ran in under the
+   cross): closer together, a little smaller, and the room for the cross kept on its own side only. */
+@media (max-width: 30rem) {
+  .tabs {
+    gap: 4px;
+    justify-content: flex-start;
+    padding: 22px 46px 10px 12px;
+  }
+  .tabs button {
+    gap: 4px;
+    padding: 5px 9px;
+    font-size: 0.78rem;
+  }
 }
 /* The tab you are on is a soft pink with a small lip, as the buttons of the sheep's card; not a dark block. */
 .tabs button[aria-selected='true'] {
@@ -672,6 +694,22 @@ body {
   font-size: 0.78rem;
   line-height: 1.35;
   opacity: 0.8;
+}
+/* A picture of something not found or not met yet is only its shape: faint ink by day; by night, when the paper is
+   navy and dark ink on it cannot be seen, the same shape in light. */
+.pic[data-shade='true'] {
+  opacity: 0.28;
+}
+:root[data-night] .pic[data-shade='true'] {
+  filter: brightness(0) invert(1);
+  opacity: 0.45;
+}
+:root[data-night] .cards li[data-met='false'] {
+  opacity: 0.75;
+}
+:root[data-night] .stickers li[data-found='false'] {
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+  opacity: 0.9;
 }
 /* What has been found, as stickers in an album: a dark shape until it is. */
 .stickers {
